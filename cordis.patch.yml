@@ -1,0 +1,19 @@
+# Bundle patch layer: the row loads the package main entry as the Host half
+# (a plain Cordis plugin that proxies MemLake MCP calls), and `dsh.client`
+# makes the web app load ./client.js as the browser half (sidebar panel + page).
+- insert:
+    - id: dsh-memlake-panel
+      name: '@easy12138s/dsh-memlake-panel'
+      config:
+        # Empty endpoint/accessKey means "reuse the DSH `mcp-mem-lake` row".
+        # Resolution order: this config -> the DSH MCP row ->
+        # DSH_MEMLAKE_ENDPOINT / DSH_MEMLAKE_ACCESS_KEY -> built-in defaults.
+        # Fill either field only to override that one value manually.
+        endpoint: ''
+        accessKey: ''
+        timeoutMs: 20000
+        # The panel's HTTP routes are open to the local machine by default so a
+        # fresh install works in every client. Set false to require an owner
+        # peer, the injected page token, or a same-origin browser request — but
+        # note some desktop clients send none of those and would then get 403.
+        allowAnonymous: true

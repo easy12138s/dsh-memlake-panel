@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "MemLake panel",
+    "description": "A read-only first-level panel for the MemLake team knowledge graph: connection status, visible projects, requirement search with linked code, solutions, intents and pitfalls, artifact search, and role skill documents. All MemLake calls run on the Host, so the Access Key never reaches the browser.",
+    "detail": "docs/DETAIL.md"
+  }
+}

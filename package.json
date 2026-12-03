@@ -1,0 +1,55 @@
+{
+  "name": "@easy12138s/dsh-memlake-panel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A read-only MemLake panel for DeepSeek Harness: system domains and their projects, requirement search, an entity graph with full node bodies, impact and PM conflict analysis, and the role's own tool catalog.",
+  "type": "module",
+  "license": "MIT",
+  "author": "easy12138s",
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "memlake",
+    "knowledge-graph",
+    "requirements",
+    "mcp"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/easy12138s/dsh-memlake-panel.git"
+  },
+  "homepage": "https://github.com/easy12138s/dsh-memlake-panel#readme",
+  "bugs": {
+    "url": "https://github.com/easy12138s/dsh-memlake-panel/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  }
+}

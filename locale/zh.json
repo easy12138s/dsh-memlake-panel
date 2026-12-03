@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "MemLake 面板",
+    "description": "MemLake 团队知识图谱的一级只读面板：连接状态、可见项目、需求检索（含关联代码/方案/设计意图/踩坑）、研发资产检索，以及角色技能文档。所有 MemLake 调用都在 Host 侧完成，Access Key 不会下发到浏览器。",
+    "detail": "docs/DETAIL.md"
+  }
+}
