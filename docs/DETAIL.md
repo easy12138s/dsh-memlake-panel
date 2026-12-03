@@ -121,17 +121,16 @@ read-only panel.
 
 ## Security
 
-The panel's routes answer a request when any of these holds, unless
-`allowAnonymous` is set on the row:
+The routes are open to the local machine by default (`allowAnonymous: true`),
+which keeps a fresh install working across clients — including desktop builds
+whose fetches carry neither the injected page token nor `Sec-Fetch-Site`. Keep
+DSH bound to the loopback address.
 
-- the requester is the authenticated owner peer;
-- the request carries the page token the Host injects into the Web index
-  (`window.__DSH_MEMLAKE_TOKEN__` sent as `X-MemLake-Token`);
-- the request is a same-origin browser fetch (`Sec-Fetch-Site: same-origin`).
-
-Anything else — a local script or another process — receives `403`. The routes
-still bypass the Web page's own login, so keep DSH bound to the loopback address
-and do not expose the port with `--host`.
+Setting `allowAnonymous: false` requires one of: the authenticated owner peer,
+the page token injected into the Web index (`X-MemLake-Token`), or a same-origin
+browser request. Anything else — a local script or another process — gets `403`.
+Confirm your client sends at least one signal, or the panel itself will be
+refused.
 
 ## System domains
 

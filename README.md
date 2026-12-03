@@ -88,17 +88,20 @@ The overview's connection card tells you which source is in use
 
 ### Security
 
-`/dsh-memlake/api/*` accept a request when **any** of these holds, unless
-`allowAnonymous` is `true`:
+By default (`allowAnonymous: true`) the panel's routes answer any request that
+can reach the DSH port. That is the right default for the usual single-user
+loopback setup — keep DSH bound to `127.0.0.1` and never expose the port with
+`--host`.
 
-1. the requester is the authenticated **owner peer**;
-2. it carries the **page token** the Host injects into the Web index
+Set `allowAnonymous: false` to require one of:
+
+1. the authenticated **owner peer**;
+2. the **page token** injected into the Web index
    (`window.__DSH_MEMLAKE_TOKEN__` → `X-MemLake-Token`);
-3. it is a **same-origin browser request** (`Sec-Fetch-Site: same-origin`, which
-   Chromium sends and a plain local client does not).
+3. a **same-origin browser request** (`Sec-Fetch-Site: same-origin`).
 
-A local process that sends none of these gets `403`. Keep DSH bound to the
-loopback address and never expose the port with `--host`.
+Beware: some desktop builds of the Web GUI send none of these, and the panel
+would then answer `Forbidden`. Verify your client before locking it down.
 
 ## Roles
 
