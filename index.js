@@ -331,6 +331,13 @@ function createApiHandler(client, meta) {
             project_id: params.get('project_id') ?? undefined,
             system_id: params.get('system_id') ?? undefined,
             top_n: toPositiveInt(params.get('top_n'), 20, 50),
+            // `all` is the server default (AND over every term); `any` is the
+            // broad recall mode that rescues CJK queries the tokenizer splits
+            // differently from the index.
+            match_mode: params.get('mode') === 'any' ? 'any' : undefined,
+            min_score: params.get('min_score') !== null && params.get('min_score') !== ''
+              ? Number(params.get('min_score'))
+              : undefined,
           }),
         )
         return jsonResponse(value ?? {})
@@ -383,6 +390,10 @@ function createApiHandler(client, meta) {
             project_id: params.get('project_id') ?? undefined,
             system_id: params.get('system_id') ?? undefined,
             top_n: toPositiveInt(params.get('top_n'), 20, 50),
+            match_mode: params.get('mode') === 'any' ? 'any' : undefined,
+            min_score: params.get('min_score') !== null && params.get('min_score') !== ''
+              ? Number(params.get('min_score'))
+              : undefined,
           }),
         )
         return jsonResponse(value ?? {})

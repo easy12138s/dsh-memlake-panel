@@ -178,6 +178,14 @@ the panel row (toggle it) to pick the new value up.
 - PM keys gain `search_code_snippets`, so 研发资产 works for `pm` as well.
 - A `read_only` key simply returns a smaller tool list; the panel only reads.
 
+### Search recall
+
+`search_similar_requirements` and `search_code_snippets` filter pure-vector hits
+by `min_score` (default 0.5). Short CJK queries may have every candidate at
+0.45–0.49, so the default search looks broken while the data is present. The
+panel retries an empty search at `min_score` 0.3 and then 0, and surfaces which
+threshold matched. `match_mode=any` on its own does not help here (measured).
+
 ## Limitations
 
 - **Read-only.** Writing (`submit_dev_artifacts`, `update_node`,

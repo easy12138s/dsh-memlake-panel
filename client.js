@@ -197,6 +197,23 @@ window.__ModuleLoader__.load({
       }).filter(function (row) { return row.id !== '' })
     }
 
+    // Both search tools drop pure-vector hits below `min_score` (default 0.5).
+    // CJK queries whose best candidates score just under that cap come back
+    // empty, so a zero-result search is retried with lower thresholds.
+    const SEARCH_MIN_SCORES = [null, 0.3, 0]
+
+    async function searchWithFallback(buildPath) {
+      let rows = []
+      let body = null
+      let usedThreshold = null
+      for (const threshold of SEARCH_MIN_SCORES) {
+        body = await requestJSON(buildPath(threshold))
+        rows = searchRows(body)
+        if (rows.length > 0) { usedThreshold = threshold; break }
+      }
+      return { rows: rows, body: body, usedThreshold: usedThreshold }
+    }
+
     function browseRows(body, reversed) {
       const list = body && Array.isArray(body.items) ? body.items.slice() : []
       if (reversed) list.reverse()
@@ -1546,6 +1563,7 @@ window.__ModuleLoader__.load({
       const [desc, setDesc] = React.useState(true)
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState(null)
+      const [searchNote, setSearchNote] = React.useState('')
       const [modal, setModal] = React.useState(null)
       const sequence = React.useRef(0)
 
@@ -1610,15 +1628,22 @@ window.__ModuleLoader__.load({
         const text = query.trim()
         if (!text || busy) return
         const token = ++sequence.current
-        setBusy(true); setError(null)
+        setBusy(true); setError(null); setSearchNote('')
         try {
-          let path = '/requirements/search?q=' + encodeURIComponent(text) + '&top_n=20'
-          if (props.projectId) path += '&project_id=' + encodeURIComponent(props.projectId)
-          const body = await requestJSON(path)
+          const result = await searchWithFallback(function (threshold) {
+            let path = '/requirements/search?q=' + encodeURIComponent(text) + '&top_n=20'
+            if (props.projectId) path += '&project_id=' + encodeURIComponent(props.projectId)
+            if (threshold !== null) path += '&min_score=' + threshold
+            return path
+          })
           if (token !== sequence.current) return
-          setRows(searchRows(body))
+          setRows(result.rows)
           setTotal(0)
           setMode('search')
+          if (result.rows.length > 0 && result.usedThreshold !== null) {
+            setSearchNote('默认相似度阈值 0.5 下没有命中，已自动放宽到 min_score=' + result.usedThreshold
+              + ' 才找到 ' + result.rows.length + ' 条；相关度偏低，请人工确认。')
+          }
         } catch (e) {
           if (token !== sequence.current) return
           setError(describeError(e)); setRows(null)
@@ -1685,6 +1710,7 @@ window.__ModuleLoader__.load({
               : '第 ' + (windowStart + 1) + '–' + Math.min(windowStart + (rows ? rows.length : 0), total) + ' 条 / 共 ' + total + ' 条 · 点击任意一条打开关系图')),
 
         error ? h(ErrorBox, { error: error, onRetry: function () { mode === 'search' ? search() : browseFirst(desc ? 'desc' : 'asc') } }) : null,
+        searchNote ? h('div', { style: S.notice }, searchNote) : null,
 
         busy && !rows ? h(Loading) : null,
         !busy && rows && rows.length === 0
@@ -1786,19 +1812,27 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState(null)
       const [modal, setModal] = React.useState(null)
+      const [searchNote, setSearchNote] = React.useState('')
       const sequence = React.useRef(0)
 
       const search = React.useCallback(async function () {
         const text = query.trim()
         if (!text || busy) return
         const token = ++sequence.current
-        setBusy(true); setError(null)
+        setBusy(true); setError(null); setSearchNote('')
         try {
-          let path = '/assets/search?q=' + encodeURIComponent(text) + '&top_n=20'
-          if (props.projectId) path += '&project_id=' + encodeURIComponent(props.projectId)
-          const body = await requestJSON(path)
+          const result = await searchWithFallback(function (threshold) {
+            let path = '/assets/search?q=' + encodeURIComponent(text) + '&top_n=20'
+            if (props.projectId) path += '&project_id=' + encodeURIComponent(props.projectId)
+            if (threshold !== null) path += '&min_score=' + threshold
+            return path
+          })
           if (token !== sequence.current) return
-          setRows(searchRows(body))
+          setRows(result.rows)
+          if (result.rows.length > 0 && result.usedThreshold !== null) {
+            setSearchNote('默认相似度阈值 0.5 下没有命中，已自动放宽到 min_score=' + result.usedThreshold
+              + ' 才找到 ' + result.rows.length + ' 条；相关度偏低，请人工确认。')
+          }
         } catch (e) {
           if (token !== sequence.current) return
           setError(describeError(e)); setRows(null)
@@ -1849,6 +1883,7 @@ window.__ModuleLoader__.load({
         ),
         h('div', { style: S.metaLine }, '范围：' + (props.projectName || '全部可见项目') + ' · 点击任意一条打开节点图'),
         error ? h(ErrorBox, { error: error, onRetry: search }) : null,
+        searchNote ? h('div', { style: S.notice }, searchNote) : null,
         busy ? h(Loading) : null,
         !busy && rows && rows.length === 0 ? h(Empty, null, '没有匹配的研发资产。') : null,
         rows ? rows.map(function (row) {

@@ -131,6 +131,15 @@ responses:
 - **Read-only keys** (`read_only: true`) simply get fewer tools; the panel only
   reads, so it is unaffected apart from the tool catalog it displays.
 
+### Search recall
+
+Both search tools drop pure-vector hits below `min_score` (default `0.5`). A
+short CJK query can have its best candidates at 0.45–0.49 and therefore return
+nothing. When a search comes back empty the panel retries at `0.3` and then `0`,
+and shows a notice naming the threshold that finally matched. Splitting the query
+into space-separated words is the cheapest manual workaround. Advanced callers
+can drive the Host route directly: `/requirements/search?q=…&mode=any&min_score=0.3`.
+
 ## Limitations
 
 - **Read-only.** No publish/submit/update tools are exposed.
