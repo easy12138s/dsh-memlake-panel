@@ -489,13 +489,37 @@ window.__ModuleLoader__.load({
           node: item,
         })
       }
-      return { nodes: nodes, rootId: nodes[0].id, kind: 'context' }
+      // Newer MemLake reports server-side truncation on graph-shaped results;
+      // older servers omit these keys entirely, so everything stays optional.
+      const meta = {
+        returned: Number(context && context.returned) || null,
+        hasMore: !!(context && context.has_more === true),
+        remaining: Number(context && context.remaining) || null,
+        truncatedSections: Array.isArray(context && context.truncated_sections)
+          ? context.truncated_sections.map(String)
+          : [],
+      }
+      return { nodes: nodes, rootId: nodes[0].id, kind: 'context', meta: meta }
     }
 
     /**
      * Fallback when a node cannot be re-queried as a root: show what the search
      * hit carried — its own properties and tags — as satellite cards.
      */
+    /** One-line description of a server-side truncation, or '' when complete. */
+    function truncationText(meta) {
+      if (!meta) return ''
+      const parts = []
+      if (meta.returned !== null) parts.push('本次返回 ' + meta.returned + ' 个关联节点')
+      if (meta.remaining) parts.push('还有 ' + meta.remaining + ' 个未返回')
+      else if (meta.hasMore) parts.push('服务端还有更多结果未返回')
+      if (meta.truncatedSections && meta.truncatedSections.length > 0) {
+        parts.push('被截断的分段：' + meta.truncatedSections.join('、'))
+      }
+      if (parts.length === 0) return ''
+      return parts.join(' · ') + '。需要全量时请提高服务端上限或分页获取。'
+    }
+
     function buildAssetFallbackGraph(row) {
       const raw = row.raw || {}
       const properties = raw.properties && typeof raw.properties === 'object' ? raw.properties : {}
@@ -909,21 +933,39 @@ window.__ModuleLoader__.load({
           const list = Array.isArray(data[group[0]]) ? data[group[0]] : []
           return sum + list.length
         }, 0)
-        if (total === 0) return h(Empty, null, '没有查到下游影响节点。')
-        return h('div', null, groups.map(function (group) {
-          const list = Array.isArray(data[group[0]]) ? data[group[0]] : []
-          if (list.length === 0) return null
-          return h('div', { key: group[0], style: { marginBottom: 10 } },
-            h('div', { style: S.muted }, group[1] + '（' + list.length + '）'),
-            list.map(function (item, index) {
-              const detail = item && item.properties ? item.properties : {}
-              return h('div', {
-                key: String(detail.id || index),
-                style: { fontSize: 12, padding: '2px 0', wordBreak: 'break-word' },
-              }, String(detail.title || item.label || '未命名'))
-            }),
-          )
-        }))
+
+        // Newer MemLake caps each section and reports what it dropped.
+        const truncatedSections = Array.isArray(data.truncated_sections)
+          ? data.truncated_sections.map(String)
+          : []
+        const remaining = Number(data.remaining) || 0
+        const noticeParts = []
+        if (remaining > 0) noticeParts.push('还有 ' + remaining + ' 个未返回')
+        if (data.has_more === true) noticeParts.push('服务端还有更多结果')
+        if (truncatedSections.length > 0) noticeParts.push('被截断的分段：' + truncatedSections.join('、'))
+        const notice = noticeParts.length > 0
+          ? h('div', { style: S.notice }, noticeParts.join(' · ') + '。需要全量时请提高分段上限。')
+          : null
+
+        if (total === 0 && !notice) return h(Empty, null, '没有查到下游影响节点。')
+        return h('div', null,
+          notice,
+          total === 0 ? h(Empty, null, '没有查到下游影响节点。') : null,
+          groups.map(function (group) {
+            const list = Array.isArray(data[group[0]]) ? data[group[0]] : []
+            if (list.length === 0) return null
+            return h('div', { key: group[0], style: { marginBottom: 10 } },
+              h('div', { style: S.muted }, group[1] + '（' + list.length + '）'),
+              list.map(function (item, index) {
+                const detail = item && item.properties ? item.properties : {}
+                return h('div', {
+                  key: String(detail.id || index),
+                  style: { fontSize: 12, padding: '2px 0', wordBreak: 'break-word' },
+                }, String(detail.title || item.label || '未命名'))
+              }),
+            )
+          }),
+        )
       }
 
       const conflicts = Array.isArray(data.conflicts) ? data.conflicts : []
@@ -1217,6 +1259,9 @@ window.__ModuleLoader__.load({
               : null,
             h('button', { ref: closeRef, type: 'button', style: S.button, onClick: props.onClose }, '关闭'),
           ),
+          truncationText(graph.meta)
+            ? h('div', { style: Object.assign({}, S.notice, { margin: '12px 18px 0' }) }, truncationText(graph.meta))
+            : null,
           h('div', { style: { flex: 1, display: 'flex', flexDirection: 'row', minHeight: 0 } },
             h('div', {
               style: {

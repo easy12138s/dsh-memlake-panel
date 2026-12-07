@@ -166,6 +166,18 @@ reports which source is in use (`复用 DSH 的 MCP 配置` / `插件手动配�
 Rotating the key therefore only needs the `mcp-mem-lake` row to change; reload
 the panel row (toggle it) to pick the new value up.
 
+## Compatibility with newer MemLake builds
+
+- Optional keys may be **absent** rather than `null` (`project`, `decision`,
+  `created`, …). The panel treats absence as "not provided"; it never indexes
+  those keys directly.
+- The panel sends **no `fields` argument**, so the default shape is unchanged.
+- `get_requirement_context` and `analyze_impact_scope` cap their results; when
+  `has_more`, `truncated_sections` or `remaining` are present the dialog renders
+  a notice naming what was dropped.
+- PM keys gain `search_code_snippets`, so 研发资产 works for `pm` as well.
+- A `read_only` key simply returns a smaller tool list; the panel only reads.
+
 ## Limitations
 
 - **Read-only.** Writing (`submit_dev_artifacts`, `update_node`,

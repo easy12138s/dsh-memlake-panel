@@ -113,6 +113,24 @@ The panel follows whatever role the connected key carries:
 | Tabs | PM 工作台 · 需求 · 研发资产 · 技能文档 · 概览 | 概览 · 需求 · 研发资产 · 技能文档 |
 | Dialog analysis | PM 分析（影响面 + 冲突检查） | 影响面分析 |
 
+## Compatibility
+
+The panel is written against both the legacy and the compact (2026-12) MemLake
+responses:
+
+- **Optional keys may be absent.** Missing `project` / `decision` / `created`
+  and friends are read as "not provided", never as an error; `false`, `0` and
+  computed diagnostic fields are still honoured.
+- **No `fields` argument is sent**, so the default response shape is unchanged;
+  callers that pass `fields` on their own still get the trimmed payload.
+- **Truncation is surfaced.** When a graph or impact result carries
+  `has_more` / `truncated_sections` / `remaining`, the dialog shows what the
+  server dropped instead of pretending the result is complete.
+- **PM keys can search assets** once `search_code_snippets` is exposed to them, so
+  the 研发资产 tab works for both `pm` and `dev`.
+- **Read-only keys** (`read_only: true`) simply get fewer tools; the panel only
+  reads, so it is unaffected apart from the tool catalog it displays.
+
 ## Limitations
 
 - **Read-only.** No publish/submit/update tools are exposed.
