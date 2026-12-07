@@ -123,9 +123,10 @@ responses:
   computed diagnostic fields are still honoured.
 - **No `fields` argument is sent**, so the default response shape is unchanged;
   callers that pass `fields` on their own still get the trimmed payload.
-- **Truncation is surfaced.** When a graph or impact result carries
-  `has_more` / `truncated_sections` / `remaining`, the dialog shows what the
-  server dropped instead of pretending the result is complete.
+- **Truncation is surfaced.** The panel asks for the server maximum (200 context
+  nodes, 100 items per impact section); when a result still carries `has_more` /
+  `truncated_sections` / `remaining`, the dialog shows what was dropped instead
+  of pretending the result is complete.
 - **PM keys can search assets** once `search_code_snippets` is exposed to them, so
   the 研发资产 tab works for both `pm` and `dev`.
 - **Read-only keys** (`read_only: true`) simply get fewer tools; the panel only

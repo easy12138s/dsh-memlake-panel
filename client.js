@@ -510,6 +510,7 @@ window.__ModuleLoader__.load({
       // older servers omit these keys entirely, so everything stays optional.
       const meta = {
         returned: Number(context && context.returned) || null,
+        total: Number(context && context.total) || null,
         hasMore: !!(context && context.has_more === true),
         remaining: Number(context && context.remaining) || null,
         truncatedSections: Array.isArray(context && context.truncated_sections)
@@ -527,7 +528,11 @@ window.__ModuleLoader__.load({
     function truncationText(meta) {
       if (!meta) return ''
       const parts = []
-      if (meta.returned !== null) parts.push('本次返回 ' + meta.returned + ' 个关联节点')
+      if (meta.total !== null && meta.returned !== null && meta.total > meta.returned) {
+        parts.push('共 ' + meta.total + ' 个关联节点，本次返回 ' + meta.returned)
+      } else if (meta.returned !== null) {
+        parts.push('本次返回 ' + meta.returned + ' 个关联节点')
+      }
       if (meta.remaining) parts.push('还有 ' + meta.remaining + ' 个未返回')
       else if (meta.hasMore) parts.push('服务端还有更多结果未返回')
       if (meta.truncatedSections && meta.truncatedSections.length > 0) {
@@ -1130,7 +1135,7 @@ window.__ModuleLoader__.load({
         const realId = selected.realId
         setAnalysis({ kind: kind, loading: true, error: null, data: null })
         const path = kind === 'impact'
-          ? '/impact/' + realId + '?max_depth=3'
+          ? '/impact/' + realId + '?max_depth=3&max_items=100'
           : '/conflicts/' + realId + '?top_n=10'
         requestJSON(path)
           .then(function (data) {
@@ -1658,7 +1663,7 @@ window.__ModuleLoader__.load({
         const nextDepth = Number(depth) || 2
         setModal({ id: row.id, title: row.title, depth: nextDepth, loading: true, error: null, graph: null })
         try {
-          const context = await requestJSON('/requirements/' + row.id + '?depth=' + nextDepth)
+          const context = await requestJSON('/requirements/' + row.id + '?depth=' + nextDepth + '&limit=200')
           setModal({
             id: row.id, title: row.title, depth: nextDepth,
             loading: false, error: null, graph: buildContextGraph(context),
@@ -2024,7 +2029,7 @@ window.__ModuleLoader__.load({
         const nextDepth = Number(depth) || 2
         setModal({ id: id, title: title, depth: nextDepth, loading: true, error: null, graph: null })
         try {
-          const context = await requestJSON('/requirements/' + id + '?depth=' + nextDepth)
+          const context = await requestJSON('/requirements/' + id + '?depth=' + nextDepth + '&limit=200')
           setModal({
             id: id, title: title, depth: nextDepth,
             loading: false, error: null, graph: buildContextGraph(context),

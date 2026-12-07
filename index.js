@@ -348,6 +348,9 @@ function createApiHandler(client, meta) {
         const value = await client.callTool('get_requirement_context', {
           requirement_id: requirementMatch[1],
           depth: toPositiveInt(params.get('depth'), 2, 5),
+          // Server cap is 200; asking for the maximum keeps the graph complete
+          // and lets has_more/total report real truncation.
+          limit: toPositiveInt(params.get('limit'), 200, 200),
         })
         return jsonResponse(value ?? {})
       }
@@ -357,6 +360,7 @@ function createApiHandler(client, meta) {
         const value = await client.callTool('analyze_impact_scope', {
           requirement_id: impactMatch[1],
           max_depth: toPositiveInt(params.get('max_depth'), 5, 5),
+          max_items_per_section: toPositiveInt(params.get('max_items'), 100, 200),
         })
         return jsonResponse(value ?? {})
       }
