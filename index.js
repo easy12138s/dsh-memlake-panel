@@ -43,6 +43,18 @@ function decodeMessages(text) {
   return messages
 }
 
+/**
+ * A session id can expire while this Host process keeps running — MemLake
+ * restarts (an upgrade, a redeploy) drop every session with it. The server then
+ * rejects the next request on that id with 404 and a JSON-RPC -32600 carrying
+ * "Session not found", which must be treated as "re-initialize", not as a
+ * failure of the user's request.
+ */
+function isSessionLostText(status, text) {
+  if (status !== 404 && status !== 400 && status !== 410) return false
+  return /session\s+(not\s+found|expired|invalid|terminated|closed)|unknown\s+session/i.test(String(text ?? ''))
+}
+
 function normalizeToolResult(result) {
   const blocks = Array.isArray(result?.content) ? result.content : []
   const text = blocks
@@ -97,7 +109,13 @@ class MemLakeClient {
       if (session) this.sessionId = session
       const text = await response.text()
       if (!response.ok) {
-        throw new Error(`MemLake HTTP ${response.status}: ${text.slice(0, 300)}`)
+        const error = new Error(`MemLake HTTP ${response.status}: ${text.slice(0, 300)}`)
+        error.status = response.status
+        // The server drops sessions on restart or after an idle timeout; it then
+        // answers the next call on that session with 404 "Session not found".
+        // Flag it so the caller can re-initialize instead of surfacing a 502.
+        error.sessionLost = isSessionLostText(response.status, text)
+        throw error
       }
       const messages = decodeMessages(text)
       if (payload.id === undefined) return messages[0]
@@ -138,6 +156,28 @@ class MemLakeClient {
     await this.initializing
   }
 
+  /**
+   * One request, retried exactly once when the failure was a lost session
+   * (HTTP-level 404 or a -32600/-32001 JSON-RPC error). Everything else — an
+   * auth rejection, a timeout, a real tool error — propagates untouched.
+   */
+  async send(payload) {
+    try {
+      const reply = await this.post(payload)
+      if (reply?.error && isSessionLostText(200, reply.error.message)) {
+        const error = new Error(reply.error.message || 'session lost')
+        error.sessionLost = true
+        throw error
+      }
+      return reply
+    } catch (error) {
+      if (!error?.sessionLost) throw error
+      this.sessionId = undefined
+      await this.ensureSession()
+      return await this.post({ ...payload, id: nextRequestId++ })
+    }
+  }
+
   async callTool(name, args) {
     await this.ensureSession()
     const payload = {
@@ -146,12 +186,7 @@ class MemLakeClient {
       method: 'tools/call',
       params: { name, arguments: args ?? {} },
     }
-    let reply = await this.post(payload)
-    if (reply?.error && /session/i.test(reply.error.message ?? '')) {
-      this.sessionId = undefined
-      await this.ensureSession()
-      reply = await this.post({ ...payload, id: nextRequestId++ })
-    }
+    const reply = await this.send(payload)
     if (reply?.error) throw new Error(reply.error.message || `${name} failed`)
     return normalizeToolResult(reply?.result)
   }
@@ -173,12 +208,7 @@ class MemLakeClient {
   async listTools() {
     await this.ensureSession()
     const payload = { jsonrpc: '2.0', id: nextRequestId++, method: 'tools/list' }
-    let reply = await this.post(payload)
-    if (reply?.error && /session/i.test(reply.error.message ?? '')) {
-      this.sessionId = undefined
-      await this.ensureSession()
-      reply = await this.post({ ...payload, id: nextRequestId++ })
-    }
+    const reply = await this.send(payload)
     if (reply?.error) throw new Error(reply.error.message || 'tools/list failed')
     const tools = Array.isArray(reply?.result?.tools) ? reply.result.tools : []
     return tools
